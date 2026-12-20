@@ -1,5 +1,5 @@
-// pwa-bridge.js — يربط الواجهة الثابتة على GitHub Pages بـ Google Apps Script ويدير العمل بدون إنترنت
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxUNbFM58Wh2d5rbEwAl_U67j0qyR508KX5iD_rHVk5zaCdY9HaZapQMD4oBJ7JtX06/exec';
+// pwa-bridge.js — يربط الواجهة الثابتة على GitHub Pages بـ Google Apps Script ويدير العمل بدون إنترنت والمشاركة
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyiOsY0919Q2uCUavM_xk2jpMZJuxjZMyqZb4duwwkkoDYRfE-zSJlVi8PDY4zfoRGD/exec';
 
 (function () {
   const OFFLINE_CACHE_FNS = { getKnowledgeData: 1, getExtrasData: 1 };
@@ -92,6 +92,28 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxUNbFM58Wh2d5rbEwA
     }
   };
 
+  window.pwaShareApp = async function () {
+    const shareUrl = (window.location.origin + window.location.pathname).replace(/index\.html$/i, '');
+    const shareTitle = 'تطبيق مع القرآن الكريم';
+    const shareText = '📖 تطبيق مع القرآن الكريم — المصحف التفاعلي (يعمل بدون إنترنت) مع التفسير والحديث والأذكار المأثورة:\n';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareText + shareUrl);
+        if (typeof toast === 'function') toast('📋 تم نسخ رابط التطبيق — يمكنك لصقه ومشاركته الآن');
+        return;
+      }
+    } catch (e) {}
+    prompt('انسخ رابط التطبيق للمشاركة:', shareUrl);
+  };
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW:', e));
@@ -133,6 +155,7 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxUNbFM58Wh2d5rbEwA
     bar.insertAdjacentHTML('afterbegin',
       '<span id="pwaNetBadge" class="sync-btn" style="cursor:default;">🟢 متصل</span>' +
       '<button id="pwaInstallBtn" type="button" class="sync-btn" style="display:none;" onclick="pwaInstallApp()">📲 تثبيت</button>' +
+      '<button type="button" class="sync-btn" onclick="pwaShareApp()" title="مشاركة رابط التطبيق">📤 مشاركة</button>' +
       '<button type="button" class="sync-btn" onclick="pwaAskPin()" title="رمز حماية الكتابة في الشيت">🔐</button>'
     );
     updateNetBadge();
