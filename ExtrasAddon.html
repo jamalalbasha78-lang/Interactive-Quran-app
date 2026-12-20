@@ -1,0 +1,906 @@
+<style>
+/* ===== نافذة إدارة وزيادة القراء ===== */
+.ex-modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.58); z-index: 500; display: none; align-items: center; justify-content: center; padding: 12px; }
+.ex-modal-box { background: #fff; border-radius: 14px; width: min(520px, 100%); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.35); overflow: hidden; }
+.ex-modal-head { background: var(--primary); color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+.ex-modal-body { padding: 12px 14px; overflow-y: auto; }
+.ex-rec-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px; border-bottom: 1px dashed #e2e8f0; }
+.ex-rec-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; font-size: .92rem; }
+.ex-rec-item input[type=checkbox] { width: auto; transform: scale(1.15); }
+
+/* ===== وضعية الاستماع للقرآن (خلفية متحركة + ملء الشاشة للآيات) ===== */
+#listenOverlay {
+  position: fixed; inset: 0; z-index: 600; display: none; flex-direction: column;
+  justify-content: space-between; color: #f8fafc; direction: rtl; overflow: hidden;
+  transition: background .4s ease;
+}
+#listenOverlay.bg-emerald {
+  background: linear-gradient(-45deg, #06221b, #0f5132, #092c3e, #1b4332, #071e26);
+  background-size: 400% 400%;
+  animation: exCalmWave 22s ease infinite;
+}
+#listenOverlay.bg-night {
+  background: radial-gradient(circle at 20% 25%, #1e293b 0%, #0b1120 55%, #020617 100%);
+  background-size: 200% 200%;
+  animation: exCalmWave 28s ease infinite;
+}
+#listenOverlay.bg-parchment {
+  background: linear-gradient(-45deg, #fdfaf2, #f5ebd6, #efe5cf, #fdfaf2);
+  background-size: 300% 300%;
+  animation: exCalmWave 24s ease infinite;
+  color: #1b4332;
+}
+#listenOverlay.bg-solid { background: #0b1f18; color: #f8fafc; animation: none; }
+@keyframes exCalmWave {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.ls-stars { position: absolute; inset: 0; pointer-events: none; opacity: .28; background-image: radial-gradient(2px 2px at 15% 25%, #fff, transparent), radial-gradient(2px 2px at 72% 18%, #fde68a, transparent), radial-gradient(1.5px 1.5px at 42% 68%, #fff, transparent), radial-gradient(2px 2px at 85% 74%, #a7f3d0, transparent), radial-gradient(1.5px 1.5px at 26% 84%, #fff, transparent); animation: exTwinkle 8s ease-in-out infinite alternate; }
+#listenOverlay.bg-parchment .ls-stars, #listenOverlay.bg-solid .ls-stars { display: none; }
+@keyframes exTwinkle { 0% { opacity: .16; transform: translateY(0); } 100% { opacity: .38; transform: translateY(-8px); } }
+
+.ls-top, .ls-bottom { position: relative; z-index: 2; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(0,0,0,.22); backdrop-filter: blur(6px); }
+#listenOverlay.bg-parchment .ls-top, #listenOverlay.bg-parchment .ls-bottom { background: rgba(255,255,255,.65); border-color: #d6ccc2; }
+.ls-stage { position: relative; z-index: 2; flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 18px; text-align: center; }
+.ls-stage.mode-full { justify-content: flex-start; text-align: justify; text-align-last: center; }
+.ls-ayah-main { font-family: 'Amiri Quran', 'Amiri', serif; font-size: clamp(1.8rem, 4.6vw, 3.2rem); line-height: 2.35; max-width: 920px; transition: opacity .28s ease; }
+.ls-ayah-next { font-family: 'Amiri Quran', 'Amiri', serif; font-size: 1.15rem; line-height: 2; opacity: .55; margin-top: 16px; max-width: 780px; }
+.ls-full-wrap { font-family: 'Amiri Quran', 'Amiri', serif; font-size: clamp(1.5rem, 3.2vw, 2.3rem); line-height: 2.5; max-width: 980px; width: 100%; padding: 8px 6px 28px; }
+.ls-full-ayah { cursor: pointer; padding: 2px 5px; border-radius: 8px; transition: background .2s, color .2s; }
+.ls-full-ayah.active { background: rgba(250, 204, 21, .28); box-shadow: 0 0 0 1px rgba(250, 204, 21, .45); }
+#listenOverlay.bg-parchment .ls-full-ayah.active { background: #fde68a; color: #0f172a; }
+.ls-btn { background: rgba(255,255,255,.16); color: inherit; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; padding: 6px 11px; font-family: 'Tajawal', sans-serif; font-size: .84rem; font-weight: 700; cursor: pointer; }
+#listenOverlay.bg-parchment .ls-btn { background: rgba(15,81,50,.1); border-color: rgba(15,81,50,.35); }
+.ls-sel { background: rgba(15,23,42,.6); color: #fff; border: 1px solid rgba(255,255,255,.32); border-radius: 8px; padding: 5px 8px; font-family: 'Tajawal', sans-serif; font-size: .82rem; width: auto; }
+#listenOverlay.bg-parchment .ls-sel { background: #fff; color: #1b4332; border-color: #b08968; }
+
+/* ===== الأذكار المأثورة ===== */
+.dk-card { background: #fff; border: 1px solid var(--border); border-right: 4px solid var(--primary); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.dk-card.done { opacity: .68; border-right-color: #64748b; background: #f8fafc; }
+.dk-text { font-family: 'Amiri', serif; font-size: 1.32rem; line-height: 2.15; margin: 8px 0; white-space: pre-wrap; }
+.dk-tap { min-width: 112px; font-size: .92rem; }
+</style>
+
+<!-- نافذة إدارة وزيادة القراء -->
+<div id="recModal" class="ex-modal-bg" onclick="if(event.target===this) exCloseReciters()">
+  <div class="ex-modal-box">
+    <div class="ex-modal-head">
+      <strong>🎙 إدارة وزيادة القراء</strong>
+      <button type="button" class="btn btn-sm" onclick="exCloseReciters()">✕</button>
+    </div>
+    <div class="ex-modal-body">
+      <div class="muted" style="margin-bottom:8px;">فعّل القراء الذين ترغب في ظهورهم في القائمة، أو أضف قارئاً مخصصاً بالأسفل.</div>
+      <div id="exRecCatalog"></div>
+      <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;">
+      <strong style="display:block; margin-bottom:6px;">➕ إضافة قارئ مخصص</strong>
+      <input type="text" id="exCustRecName" placeholder="اسم القارئ (مثال: خالد القحطاني)" style="margin-bottom:6px;">
+      <input type="text" id="exCustRecFolder" placeholder="مجلد EveryAyah (مثال: Khaalid_Abdullaah_al-Qahtaanee_192kbps) أو رابط مخصص" style="margin-bottom:6px;">
+      <div class="controls-row" style="margin-bottom:0;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="exTestCustomReciter()">🔊 تجربة الصوت</button>
+        <button type="button" class="btn btn-sm" onclick="exAddCustomReciter()">حفظ وإضافة القارئ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- وضعية الاستماع للقرآن (خلفية متحركة / ملء الشاشة) -->
+<div id="listenOverlay" class="bg-emerald">
+  <div class="ls-stars"></div>
+  <div class="ls-top">
+    <div>
+      <strong id="lsMeta" style="font-size:1rem;">🎧 وضع الاستماع للقرآن الكريم</strong>
+      <div id="lsReciterInfo" style="font-size:.78rem; opacity:.8;"></div>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <button type="button" class="ls-btn" id="lsModeBtn" onclick="exToggleListenView()">📄 ملء الشاشة للآيات</button>
+      <button type="button" class="ls-btn" onclick="exCycleListenBg()">🎨 تغيير الخلفية</button>
+      <button type="button" class="ls-btn" onclick="exListenFont(0.15)">أ+</button>
+      <button type="button" class="ls-btn" onclick="exListenFont(-0.15)">أ-</button>
+      <button type="button" class="ls-btn" onclick="exToggleFullscreen()">⛶ ملء الشاشة</button>
+      <button type="button" class="ls-btn" onclick="exCloseListen()">✕ خروج</button>
+    </div>
+  </div>
+  <div id="lsStage" class="ls-stage"></div>
+  <div class="ls-bottom">
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" class="ls-btn" onclick="plPrev()">⏮ السابقة</button>
+      <button type="button" class="ls-btn" id="lsPlayBtn" onclick="plToggle()">⏸ إيقاف مؤقت</button>
+      <button type="button" class="ls-btn" onclick="plNext()">التالية ⏭</button>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <select id="lsReciter" class="ls-sel" onchange="plReciter(this.value)"></select>
+      <select id="lsScope" class="ls-sel" onchange="exScopeChanged(this.value)">
+        <option value="ayah">آية واحدة</option>
+        <option value="surah">حتى نهاية السورة</option>
+        <option value="quran">حتى نهاية المصحف</option>
+      </select>
+      <button type="button" class="ls-btn" onclick="exOpenReciters()">➕ قراء</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  /* =====================================================================
+     1) إصلاح دقيق وشامل للميم الصغيرة أسفل الأحرف + تنظيف البسملة المكررة
+     ===================================================================== */
+  const AR_BASE_RE = /[\u0621-\u064A\u0671]/;
+  const DIAC_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
+
+  window.stripBasmalaClient = function (text) {
+    const raw = String(text || '').replace(/^[\uFEFF\u200B-\u200F\u202A-\u202E\u2066-\u2069\s]+/, '');
+    const w = raw.split(/\s+/).filter(Boolean);
+    if (w.length > 4 && normalizeClient(w.slice(0, 4).join(' ')) === 'بسم الله الرحمن الرحيم') {
+      return w.slice(4).join(' ');
+    }
+    return raw;
+  };
+
+  window.fixTanweenMeem = function (text) {
+    const s = String(text || '');
+    if (s.indexOf('\u06ED') === -1 && s.indexOf('\u06E2') === -1) return s;
+    const toks = s.split(' ');
+    for (let i = 0; i < toks.length; i++) {
+      let tok = toks[i];
+      if (tok.indexOf('\u06ED') === -1 && tok.indexOf('\u06E2') === -1) continue;
+
+      let nextWordFirst = '';
+      for (let j = i + 1; j < toks.length && !nextWordFirst; j++) {
+        const m = toks[j].match(AR_BASE_RE);
+        if (m) nextWordFirst = m[0];
+      }
+
+      let out = '';
+      let strippedNonIqlab = false;
+      for (let k = 0; k < tok.length; k++) {
+        const ch = tok[k];
+        if (ch === '\u06ED' || ch === '\u06E2') {
+          const restLetters = tok.slice(k + 1).replace(DIAC_RE, '').replace(/[^\u0621-\u064A\u0671]/g, '');
+          let isIqlab = false;
+          if (restLetters.length > 0 && restLetters[0] === 'ب') {
+            isIqlab = true;
+          } else if (/^[اى]?$/.test(restLetters) && nextWordFirst === 'ب') {
+            isIqlab = true;
+          }
+          if (isIqlab) {
+            out += ch;
+          } else {
+            strippedNonIqlab = true;
+          }
+        } else {
+          out += ch;
+        }
+      }
+      if (strippedNonIqlab && nextWordFirst) {
+        out = out.replace(/\u064B/g, '\u08F0').replace(/\u064C/g, '\u08F1').replace(/\u064D/g, '\u08F2');
+      }
+      toks[i] = out;
+    }
+    return toks.join(' ');
+  };
+
+  /* =====================================================================
+     2) كتالوج القراء الموسّع (22 قارئاً) + إمكانية الزيادة حسب الرغبة
+     ===================================================================== */
+  const RECITERS_CATALOG = [
+    ['Alafasy_128kbps', 'مشاري راشد العفاسي', true],
+    ['Abdul_Basit_Murattal_192kbps', 'عبد الباسط عبد الصمد (مرتل)', true],
+    ['Husary_128kbps', 'محمود خليل الحصري (مرتل)', true],
+    ['Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي (مرتل)', true],
+    ['Abdurrahmaan_As-Sudais_192kbps', 'عبد الرحمن السديس', true],
+    ['MaherAlMuaiqly128kbps', 'ماهر المعيقلي', true],
+    ['Saood_ash-Shuraym_128kbps', 'سعود الشريم', true],
+    ['Hudhaify_128kbps', 'علي الحذيفي', true],
+    ['Abu_Bakr_Ash-Shaatree_128kbps', 'أبو بكر الشاطري', true],
+    ['Yasser_Ad-Dussary_128kbps', 'ياسر الدوسري', false],
+    ['Nasser_Alqatami_128kbps', 'ناصر القطامي', false],
+    ['Ghamadi_40kbps', 'سعد الغامدي', false],
+    ['Fares_Abbad_64kbps', 'فارس عباد', false],
+    ['Muhammad_Ayyoub_128kbps', 'محمد أيوب', false],
+    ['ahmed_ibn_ali_al_ajamy_128kbps', 'أحمد بن علي العجمي', false],
+    ['Hani_Rifai_192kbps', 'هاني الرفاعي', false],
+    ['Abdullah_Basfar_192kbps', 'عبد الله بصفر', false],
+    ['Muhammad_Jibreel_128kbps', 'محمد جبريل', false],
+    ['Husary_128kbps_Mujawwad', 'محمود خليل الحصري (مجود)', false],
+    ['Abdul_Basit_Mujawwad_128kbps', 'عبد الباسط عبد الصمد (مجود)', false],
+    ['Minshawy_Mujawwad_128kbps', 'محمد صديق المنشاوي (مجود)', false],
+    ['Mustafa_Ismail_48kbps', 'مصطفى إسماعيل', false]
+  ];
+
+  if (UD.reciter === 'Maher_AlMuaqily_64kbps') { UD.reciter = 'MaherAlMuaiqly128kbps'; usave(); }
+  if (!Array.isArray(UD.enabledReciters) || !UD.enabledReciters.length) {
+    UD.enabledReciters = RECITERS_CATALOG.filter(x => x[2]).map(x => x[0]);
+  } else {
+    UD.enabledReciters = UD.enabledReciters.map(f => f === 'Maher_AlMuaqily_64kbps' ? 'MaherAlMuaiqly128kbps' : f);
+  }
+  UD.customReciters = Array.isArray(UD.customReciters) ? UD.customReciters : [];
+  if (!UD.plScope) UD.plScope = 'quran';
+
+  function exAllReciters() {
+    const map = new Map();
+    RECITERS_CATALOG.forEach(x => map.set(x[0], x[1]));
+    UD.customReciters.forEach(x => map.set(x.folder, x.name));
+    return map;
+  }
+
+  function exActiveReciters() {
+    const all = exAllReciters(), list = [];
+    UD.enabledReciters.forEach(f => { if (all.has(f)) list.push([f, all.get(f)]); });
+    UD.customReciters.forEach(c => { if (!list.some(x => x[0] === c.folder)) list.push([c.folder, c.name]); });
+    if (!list.length) list.push(['Alafasy_128kbps', 'مشاري راشد العفاسي']);
+    return list;
+  }
+
+  function exPopulateReciterSelects() {
+    const list = exActiveReciters();
+    const html = list.map(x => '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>').join('');
+    if (!list.some(x => x[0] === UD.reciter)) UD.reciter = list[0][0];
+    ['plReciter', 'lsReciter'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (sel) { sel.innerHTML = html; sel.value = UD.reciter; }
+    });
+  }
+
+  window.exOpenReciters = function () {
+    const box = document.getElementById('exRecCatalog');
+    const en = new Set(UD.enabledReciters);
+    let html = RECITERS_CATALOG.map(x =>
+      '<div class="ex-rec-item"><label><input type="checkbox" ' + (en.has(x[0]) ? 'checked' : '') +
+      ' onchange="exToggleReciter(\'' + esc(x[0]) + '\', this.checked)"> <span>' + esc(x[1]) + '</span></label>' +
+      '<button type="button" class="btn btn-sm btn-outline" onclick="exPreviewReciter(\'' + esc(x[0]) + '\')">🔊</button></div>'
+    ).join('');
+    if (UD.customReciters.length) {
+      html += '<div style="margin-top:10px; font-weight:700; color:var(--primary);">القراء المخصصون:</div>' +
+        UD.customReciters.map((c, idx) =>
+          '<div class="ex-rec-item"><span>🎙 ' + esc(c.name) + ' <small class="muted">(' + esc(c.folder) + ')</small></span>' +
+          '<span><button type="button" class="btn btn-sm btn-outline" onclick="exPreviewReciter(\'' + esc(c.folder) + '\')">🔊</button> ' +
+          '<button type="button" class="btn btn-sm btn-outline" onclick="exDeleteCustomReciter(' + idx + ')">✕</button></span></div>'
+        ).join('');
+    }
+    box.innerHTML = html;
+    document.getElementById('recModal').style.display = 'flex';
+  };
+  window.exCloseReciters = function () { document.getElementById('recModal').style.display = 'none'; };
+  window.exToggleReciter = function (folder, on) {
+    if (on) { if (UD.enabledReciters.indexOf(folder) === -1) UD.enabledReciters.push(folder); }
+    else {
+      if (UD.enabledReciters.length <= 1 && !UD.customReciters.length) { toast('يجب إبقاء قارئ واحد على الأقل', true); exOpenReciters(); return; }
+      UD.enabledReciters = UD.enabledReciters.filter(x => x !== folder);
+    }
+    usave(); exPopulateReciterSelects();
+  };
+  window.exPreviewReciter = function (folder) {
+    const a = new Audio(exBuildAudioUrl(folder, 1, 1));
+    a.play().then(() => toast('🔊 جاري تجربة الصوت…')).catch(() => toast('⚠️ تعذّر تشغيل صوت هذا القارئ', true));
+  };
+  window.exTestCustomReciter = function () {
+    const f = document.getElementById('exCustRecFolder').value.trim();
+    if (!f) { toast('أدخل معرف المجلد أو الرابط أولاً', true); return; }
+    exPreviewReciter(f);
+  };
+  window.exAddCustomReciter = function () {
+    const name = document.getElementById('exCustRecName').value.trim();
+    const folder = document.getElementById('exCustRecFolder').value.trim();
+    if (!name || !folder) { toast('أدخل اسم القارئ ومعرف المجلد', true); return; }
+    if (!UD.customReciters.some(c => c.folder === folder)) UD.customReciters.push({ name: name, folder: folder });
+    if (UD.enabledReciters.indexOf(folder) === -1) UD.enabledReciters.push(folder);
+    UD.reciter = folder;
+    usave(); exPopulateReciterSelects();
+    document.getElementById('exCustRecName').value = '';
+    document.getElementById('exCustRecFolder').value = '';
+    toast('✅ تمت إضافة القارئ: ' + name);
+    exOpenReciters();
+  };
+  window.exDeleteCustomReciter = function (idx) {
+    const removed = UD.customReciters.splice(idx, 1)[0];
+    if (removed) UD.enabledReciters = UD.enabledReciters.filter(x => x !== removed.folder);
+    usave(); exPopulateReciterSelects(); exOpenReciters();
+  };
+
+  /* =====================================================================
+     3) محرك التلاوة المحسّن: إصلاح الخيارات الثلاثة + منع التوقف المفاجئ
+     ===================================================================== */
+  function exBuildAudioUrl(folder, sn, an, cacheBust) {
+    const s3 = pad3(sn), a3 = pad3(an);
+    let url = '';
+    if (/^https?:\/\//i.test(folder)) {
+      url = folder.indexOf('{s}') !== -1 ? folder.replace(/\{s\}/g, s3).replace(/\{a\}/g, a3)
+        : folder.replace(/\/+$/, '') + '/' + s3 + a3 + '.mp3';
+    } else {
+      url = 'https://everyayah.com/data/' + folder + '/' + s3 + a3 + '.mp3';
+    }
+    return cacheBust ? (url + '?r=' + cacheBust) : url;
+  }
+
+  try { AUD.el.pause(); } catch (e) {}
+  AUD.el = new Audio();
+  AUD.pre = new Audio();
+  AUD.idx = -1;
+  AUD.forceSingle = false;
+  AUD.retries = 0;
+  AUD.lastTime = 0;
+  AUD.stallTicks = 0;
+  AUD.watch = null;
+  AUD.wakeLock = null;
+
+  function exAcquireWake() {
+    try {
+      if ('wakeLock' in navigator && !AUD.wakeLock) {
+        navigator.wakeLock.request('screen').then(wl => {
+          AUD.wakeLock = wl;
+          wl.addEventListener('release', () => { AUD.wakeLock = null; });
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+  function exReleaseWake() {
+    if (AUD.wakeLock) { AUD.wakeLock.release().catch(() => {}); AUD.wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && AUD.idx >= 0 && !AUD.el.paused) exAcquireWake();
+  });
+
+  function exStartWatchdog() {
+    clearInterval(AUD.watch);
+    AUD.lastTime = AUD.el.currentTime || 0;
+    AUD.stallTicks = 0;
+    AUD.watch = setInterval(() => {
+      if (AUD.idx < 0 || AUD.el.paused || AUD.el.ended) { AUD.stallTicks = 0; return; }
+      const ct = AUD.el.currentTime || 0;
+      if (Math.abs(ct - AUD.lastTime) < 0.05) {
+        AUD.stallTicks++;
+        if (AUD.stallTicks >= 3) {
+          AUD.stallTicks = 0;
+          exRetryCurrent('تجمّد التحميل');
+        }
+      } else {
+        AUD.lastTime = ct;
+        AUD.stallTicks = 0;
+      }
+    }, 4000);
+  }
+  function exStopWatchdog() { clearInterval(AUD.watch); AUD.watch = null; }
+
+  function exUpdateMediaSession(r) {
+    try {
+      if (!('mediaSession' in navigator) || !r) return;
+      const recName = exAllReciters().get(UD.reciter) || UD.reciter;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: r[2] + ' — آية ' + r[4],
+        artist: recName,
+        album: 'تطبيق مع القرآن الكريم'
+      });
+      navigator.mediaSession.setActionHandler('play', () => { AUD.el.play(); plUpdate(); });
+      navigator.mediaSession.setActionHandler('pause', () => { AUD.el.pause(); plUpdate(); });
+      navigator.mediaSession.setActionHandler('previoustrack', () => plPrev());
+      navigator.mediaSession.setActionHandler('nexttrack', () => plNext());
+    } catch (e) {}
+  }
+
+  function exNextIdx(curIdx) {
+    if (curIdx < 0 || curIdx >= DB.ayahs.length) return -1;
+    const sc = AUD.forceSingle ? 'ayah' : plScope();
+    if (sc === 'ayah') return -1;
+    const cur = DB.ayahs[curIdx], nx = DB.ayahs[curIdx + 1];
+    if (!nx) return -1;
+    if (sc === 'surah' && Number(nx[1]) !== Number(cur[1])) return -1;
+    return curIdx + 1;
+  }
+
+  window.audSrcRaw = function (sn, an) { return exBuildAudioUrl(UD.reciter, sn, an); };
+  window.audSrc = function (r) { return exBuildAudioUrl(UD.reciter, r[1], r[4]); };
+
+  window.plScope = function () {
+    const e = document.getElementById('plScope');
+    return (e && e.value) || UD.plScope || 'quran';
+  };
+
+  window.exScopeChanged = function (val) {
+    UD.plScope = val; usave();
+    AUD.forceSingle = false;
+    ['plScope', 'lsScope'].forEach(id => { const el = document.getElementById(id); if (el) el.value = val; });
+    if (AUD.idx >= 0) {
+      const ni = exNextIdx(AUD.idx);
+      if (ni >= 0) { try { AUD.pre.src = audSrc(DB.ayahs[ni]); AUD.pre.preload = 'auto'; } catch (e) {} }
+    }
+    const labels = { ayah: 'آية واحدة', surah: 'حتى نهاية السورة', quran: 'حتى نهاية المصحف' };
+    toast('🔁 نطاق القراءة: ' + (labels[val] || val));
+  };
+
+  window.showPlayer = function (on) {
+    const b = document.getElementById('playerBar'); if (!b) return;
+    b.style.display = on ? 'block' : 'none';
+    document.body.classList.toggle('has-player', on);
+    if (on) {
+      exPopulateReciterSelects();
+      const sc = document.getElementById('plScope');
+      if (sc) sc.value = UD.plScope || 'quran';
+      const lsSc = document.getElementById('lsScope');
+      if (lsSc) lsSc.value = UD.plScope || 'quran';
+    }
+  };
+
+  window.plUpdate = function () {
+    const r = AUD.idx >= 0 ? DB.ayahs[AUD.idx] : null;
+    const l = document.getElementById('plLabel'), b = document.getElementById('plPlay'), lb = document.getElementById('lsPlayBtn');
+    const txt = r ? (AUD.bsm ? 'بسم الله الرحمن الرحيم — ' + r[2] : r[2] + ' — آية ' + r[4] + (AUD.rep > 1 ? ' (' + (AUD.done + 1) + '/' + AUD.rep + ')' : '')) : '—';
+    if (l) l.textContent = txt;
+    if (b) b.textContent = AUD.el.paused ? '▶' : '⏸';
+    if (lb) lb.textContent = AUD.el.paused ? '▶ استئناف' : '⏸ إيقاف مؤقت';
+    if (r) exSyncListenUI();
+  };
+
+  window.markPlaying = function () {
+    document.querySelectorAll('.m-ayah.playing').forEach(e => e.classList.remove('playing'));
+    const r = AUD.idx >= 0 ? DB.ayahs[AUD.idx] : null;
+    if (!r || (AUD.el.paused && !AUD.el.src)) return;
+    const e = document.getElementById('m-ayah-' + Number(r[1]) + '-' + Number(r[4]));
+    if (e) e.classList.add('playing');
+  };
+
+  window.autoFollow = function () {
+    const r = AUD.idx >= 0 ? DB.ayahs[AUD.idx] : null;
+    if (!r) return;
+    if (document.getElementById('tab-mushaf').classList.contains('active') && Number(r[7]) !== MU.page) {
+      openMushafPage(Number(r[7]));
+    }
+  };
+
+  function exRetryCurrent(reason) {
+    if (AUD.idx < 0) return;
+    if (AUD.bsm && AUD.retries >= 2) {
+      AUD.bsm = false; AUD.bsmDone = true; AUD.retries = 0; audLoad(); return;
+    }
+    if (AUD.retries < 4) {
+      AUD.retries++;
+      const delay = 900 * AUD.retries;
+      toast('⏳ إعادة محاولة التشغيل (' + AUD.retries + '/4)…');
+      setTimeout(() => { if (AUD.idx >= 0) audLoad(Date.now()); }, delay);
+    } else {
+      toast('⚠️ تعذّر تحميل الصوت (' + reason + ') — تحقق من الاتصال أو جرّب قارئاً آخر', true);
+      plUpdate();
+    }
+  }
+
+  window.audLoad = function (cacheBust) {
+    const r = AUD.idx >= 0 ? DB.ayahs[AUD.idx] : null;
+    if (!r) { audStop(); return; }
+    AUD.q = [r]; AUD.i = 0;
+    let src;
+    if (!AUD.bsmDone && audNeedBsm(r)) {
+      AUD.bsm = true; src = exBuildAudioUrl(UD.reciter, 1, 1, cacheBust);
+    } else {
+      AUD.bsm = false; src = exBuildAudioUrl(UD.reciter, r[1], r[4], cacheBust);
+    }
+    AUD.el.src = src;
+    AUD.el.load();
+    AUD.el.playbackRate = Number((document.getElementById('plSpeed') || {}).value) || 1;
+    AUD.el.play().then(() => {
+      AUD.retries = 0;
+      exAcquireWake();
+      exStartWatchdog();
+      exUpdateMediaSession(r);
+      plUpdate();
+    }).catch(() => {
+      exRetryCurrent('استجابة المشغل');
+    });
+    const ni = exNextIdx(AUD.idx);
+    if (ni >= 0) { try { AUD.pre.src = audSrc(DB.ayahs[ni]); AUD.pre.preload = 'auto'; } catch (e) {} }
+    markPlaying(); plUpdate();
+  };
+
+  window.audStop = function () {
+    AUD.idx = -1; AUD.q = []; AUD.i = -1; AUD.bsm = false; AUD.forceSingle = false; AUD.retries = 0;
+    exStopWatchdog(); exReleaseWake();
+    AUD.el.pause(); AUD.el.removeAttribute('src');
+    showPlayer(false); markPlaying();
+  };
+
+  window.playAyah = function (sn, an, single) {
+    const idx = DB.ayahs.findIndex(x => Number(x[1]) === Number(sn) && Number(x[4]) === Number(an));
+    if (idx < 0) return;
+    AUD.idx = idx; AUD.done = 0; AUD.bsm = false; AUD.bsmDone = !!single; AUD.forceSingle = !!single; AUD.retries = 0;
+    AUD.rep = Number((document.getElementById('plRep') || {}).value) || 1;
+    showPlayer(true); autoFollow(); audLoad();
+  };
+
+  window.playPage = function () {
+    const idx = DB.ayahs.findIndex(r => Number(r[7]) === MU.page);
+    if (idx < 0) return;
+    AUD.idx = idx; AUD.done = 0; AUD.bsm = false; AUD.bsmDone = false; AUD.forceSingle = false; AUD.retries = 0;
+    AUD.rep = Number((document.getElementById('plRep') || {}).value) || 1;
+    showPlayer(true); audLoad();
+  };
+
+  window.plToggle = function () {
+    if (AUD.idx < 0) { playPage(); return; }
+    if (AUD.el.paused) { AUD.el.play().then(() => { exAcquireWake(); exStartWatchdog(); plUpdate(); }).catch(() => exRetryCurrent('استئناف')); }
+    else { AUD.el.pause(); exStopWatchdog(); plUpdate(); }
+  };
+
+  window.plNext = function () {
+    if (AUD.idx < 0) return;
+    const nx = AUD.idx + 1 < DB.ayahs.length ? AUD.idx + 1 : -1;
+    if (nx >= 0) { AUD.idx = nx; AUD.done = 0; AUD.bsm = false; AUD.bsmDone = false; AUD.retries = 0; autoFollow(); audLoad(); }
+  };
+
+  window.plPrev = function () {
+    if (AUD.idx > 0) { AUD.idx--; AUD.done = 0; AUD.bsm = false; AUD.bsmDone = false; AUD.retries = 0; autoFollow(); audLoad(); }
+  };
+
+  window.plReciter = function (v) {
+    UD.reciter = v; usave();
+    ['plReciter', 'lsReciter'].forEach(id => { const s = document.getElementById(id); if (s) s.value = v; });
+    if (AUD.idx >= 0) { AUD.retries = 0; audLoad(); }
+  };
+
+  AUD.el.addEventListener('ended', () => {
+    exStopWatchdog();
+    if (AUD.idx < 0) return;
+    if (AUD.bsm) { AUD.bsm = false; AUD.bsmDone = true; AUD.retries = 0; audLoad(); return; }
+    if (AUD.done + 1 < AUD.rep) {
+      AUD.done++; AUD.el.currentTime = 0;
+      AUD.el.play().then(() => { exStartWatchdog(); plUpdate(); }).catch(() => exRetryCurrent('تكرار'));
+      return;
+    }
+    AUD.done = 0;
+    const nextI = exNextIdx(AUD.idx);
+    if (nextI >= 0) { AUD.idx = nextI; AUD.bsmDone = false; AUD.retries = 0; autoFollow(); audLoad(); }
+    else { audStop(); toast('✅ اكتملت التلاوة بحسب النطاق المختار'); }
+  });
+  AUD.el.addEventListener('pause', plUpdate);
+  AUD.el.addEventListener('play', plUpdate);
+  AUD.el.addEventListener('error', () => { if (AUD.idx >= 0) exRetryCurrent('خطأ في الاتصال'); });
+
+  /* =====================================================================
+     4) وضعية الاستماع للقرآن (خلفية متحركة أو ملء الشاشة للآيات)
+     ===================================================================== */
+  const LS = { open: false, view: 'single', bgIdx: 0, fontScale: 1, bgs: ['bg-emerald', 'bg-night', 'bg-parchment', 'bg-solid'] };
+
+  window.exOpenListen = function () {
+    if (!DB.ayahs.length) return;
+    const ov = document.getElementById('listenOverlay');
+    ov.style.display = 'flex';
+    LS.open = true;
+    exPopulateReciterSelects();
+    document.getElementById('lsScope').value = plScope();
+    if (AUD.idx < 0) playPage();
+    else exSyncListenUI();
+  };
+
+  window.exCloseListen = function () {
+    LS.open = false;
+    document.getElementById('listenOverlay').style.display = 'none';
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+
+  window.exToggleFullscreen = function () {
+    const ov = document.getElementById('listenOverlay');
+    if (!document.fullscreenElement) {
+      if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  window.exCycleListenBg = function () {
+    const ov = document.getElementById('listenOverlay');
+    ov.classList.remove(LS.bgs[LS.bgIdx]);
+    LS.bgIdx = (LS.bgIdx + 1) % LS.bgs.length;
+    ov.classList.add(LS.bgs[LS.bgIdx]);
+  };
+
+  window.exToggleListenView = function () {
+    LS.view = LS.view === 'single' ? 'full' : 'single';
+    document.getElementById('lsModeBtn').textContent = LS.view === 'single' ? '📄 ملء الشاشة للآيات' : '🎯 عرض الآية الحالية';
+    exSyncListenUI();
+  };
+
+  window.exListenFont = function (d) {
+    LS.fontScale = Math.max(0.7, Math.min(1.6, Number((LS.fontScale + d).toFixed(2))));
+    exSyncListenUI();
+  };
+
+  function exSyncListenUI() {
+    if (!LS.open || AUD.idx < 0) return;
+    const r = DB.ayahs[AUD.idx]; if (!r) return;
+    const recName = exAllReciters().get(UD.reciter) || UD.reciter;
+    document.getElementById('lsMeta').textContent = r[2] + ' — آية ' + r[4] + ' · الجزء ' + r[5] + ' · ص ' + r[7];
+    document.getElementById('lsReciterInfo').textContent = 'القارئ: ' + recName;
+    const st = document.getElementById('lsStage');
+    st.classList.toggle('mode-full', LS.view === 'full');
+    if (LS.view === 'single') {
+      const nx = DB.ayahs[AUD.idx + 1];
+      st.innerHTML = '<div class="ls-ayah-main" style="font-size:calc(clamp(1.8rem,4.6vw,3.1rem) * ' + LS.fontScale + ');">' +
+        (AUD.bsm ? BASMALA : formatUthmaniWithWaqfColor(r[8]) + ' <span class="ayah-num" style="color:inherit;border-color:currentColor;">' + r[4] + '</span>') +
+        '</div>' +
+        (nx && !AUD.bsm ? '<div class="ls-ayah-next">' + formatUthmaniWithWaqfColor(nx[8]) + '</div>' : '');
+    } else {
+      const pageRows = DB.ayahs.filter(x => Number(x[7]) === Number(r[7]));
+      let html = '<div class="ls-full-wrap" style="font-size:calc(clamp(1.45rem,3.1vw,2.2rem) * ' + LS.fontScale + ');">';
+      pageRows.forEach(x => {
+        const sn = Number(x[1]), an = Number(x[4]);
+        if (an === 1) {
+          html += '<div style="text-align:center; font-family:Amiri,serif; font-weight:700; margin:10px 0 6px; opacity:.9;">۞ ' + esc(x[2]) + ' ۞</div>';
+          if (sn !== 1 && sn !== 9) html += '<div style="text-align:center; margin-bottom:8px;">' + BASMALA + '</div>';
+        }
+        const active = (sn === Number(r[1]) && an === Number(r[4]));
+        html += '<span id="ls-ay-' + sn + '-' + an + '" class="ls-full-ayah' + (active ? ' active' : '') + '" onclick="playAyah(' + sn + ',' + an + ')">' +
+          formatUthmaniWithWaqfColor(x[8]) + ' <span class="ayah-num" style="color:inherit;border-color:currentColor;">' + an + '</span></span> ';
+      });
+      st.innerHTML = html + '</div>';
+      const curEl = document.getElementById('ls-ay-' + Number(r[1]) + '-' + Number(r[4]));
+      if (curEl) curEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  /* =====================================================================
+     5) تبويب «الأحاديث القدسية» وتبويب «الأذكار المأثورة»
+     ===================================================================== */
+  const EX = { sheetQudsi: [], sheetAdhkar: [], cdnQudsi: [], loaded: false, dhikrCounts: {} };
+
+  const STARTER_ADHKAR = [
+    { cat: 'أذكار الصباح والمساء', title: 'التسبيح والتحميد', text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.', count: 100, src: 'متفق عليه' },
+    { cat: 'أذكار الصباح والمساء', title: 'التهليل والتوحيد', text: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.', count: 10, src: 'متفق عليه' },
+    { cat: 'أذكار الصباح والمساء', title: 'الصلاة على النبي ﷺ', text: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ.', count: 10, src: 'ذكر مأثور' },
+    { cat: 'أذكار الصباح والمساء', title: 'الاستغفار والتوبة', text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.', count: 100, src: 'صحيح البخاري' },
+    { cat: 'أذكار بعد الصلاة', title: 'الاستغفار والسلام', text: 'أَسْتَغْفِرُ اللَّهَ (ثلاثاً)، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.', count: 1, src: 'صحيح مسلم' },
+    { cat: 'أذكار بعد الصلاة', title: 'التسبيح دبر الصلاة', text: 'سُبْحَانَ اللَّهِ.', count: 33, src: 'صحيح مسلم' },
+    { cat: 'أذكار بعد الصلاة', title: 'التحميد دبر الصلاة', text: 'الْحَمْدُ لِلَّهِ.', count: 33, src: 'صحيح مسلم' },
+    { cat: 'أذكار بعد الصلاة', title: 'التكبير دبر الصلاة', text: 'اللَّهُ أَكْبَرُ.', count: 33, src: 'صحيح مسلم' },
+    { cat: 'أذكار النوم والاستيقاظ', title: 'عند النوم', text: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا.', count: 1, src: 'صحيح البخاري' },
+    { cat: 'أذكار النوم والاستيقاظ', title: 'عند الاستيقاظ', text: 'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ.', count: 1, src: 'صحيح البخاري' },
+    { cat: 'أذكار عامة وجوامع الدعاء', title: 'كنز من كنوز الجنة', text: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ.', count: 10, src: 'متفق عليه' },
+    { cat: 'أذكار عامة وجوامع الدعاء', title: 'الباقيات الصالحات', text: 'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ.', count: 10, src: 'صحيح مسلم' }
+  ];
+
+  function exInjectUI() {
+    const sc = document.getElementById('plScope');
+    if (sc) sc.onchange = function () { exScopeChanged(this.value); };
+
+    const recSel = document.getElementById('plReciter');
+    if (recSel && !document.getElementById('btnAddReciters')) {
+      const btnR = document.createElement('button');
+      btnR.type = 'button'; btnR.id = 'btnAddReciters'; btnR.className = 'btn btn-sm btn-outline';
+      btnR.textContent = '➕ قراء'; btnR.title = 'زيادة وتخصيص القراء';
+      btnR.onclick = exOpenReciters;
+      recSel.after(btnR);
+
+      const btnL = document.createElement('button');
+      btnL.type = 'button'; btnL.id = 'btnListenBar'; btnL.className = 'btn btn-sm';
+      btnL.textContent = '🎧 وضع الاستماع'; btnL.title = 'خلفية متحركة أو ملء الشاشة';
+      btnL.onclick = exOpenListen;
+      btnR.after(btnL);
+    }
+
+    const muPlayBtn = document.querySelector('#tab-mushaf button[onclick="playPage()"]');
+    if (muPlayBtn && !document.getElementById('btnListenMushaf')) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'btnListenMushaf'; b.className = 'btn btn-sm btn-outline';
+      b.textContent = '🎧 وضع الاستماع';
+      b.onclick = exOpenListen;
+      muPlayBtn.after(b);
+    }
+
+    const drawerBody = document.querySelector('#drawer .drawer-body');
+    if (drawerBody && !document.getElementById('navBtnQudsi')) {
+      const knowGroup = [...drawerBody.querySelectorAll('details.menu-group')].find(g => /المعرفة/.test(g.textContent));
+      if (knowGroup) {
+        knowGroup.insertAdjacentHTML('beforeend',
+          '<button id="navBtnQudsi" class="nav-btn" data-tab="qudsi" onclick="switchTab(\'qudsi\', this); exOpenQudsi()">🌟 الأحاديث القدسية</button>' +
+          '<button id="navBtnAdhkar" class="nav-btn" data-tab="adhkar" onclick="switchTab(\'adhkar\', this); exOpenAdhkar()">📿 الأذكار المأثورة</button>'
+        );
+      }
+    }
+
+    const appEl = document.getElementById('app');
+    if (appEl && !document.getElementById('tab-qudsi')) {
+      appEl.insertAdjacentHTML('beforeend', `
+<div id="tab-qudsi" class="tab-content">
+  <div class="card" style="background: var(--primary-light);">
+    <strong>🌟 الأحاديث القدسية الشريفة</strong>
+    <div class="muted">استعراض الأربعين القدسية الموثّقة مع إمكانية إضافة وحفظ المزيد من الأحاديث القدسية في ورقة <b>Hadith_Qudsi</b>.</div>
+  </div>
+  <div class="controls-row">
+    <input type="text" id="qudsiSearch" placeholder="ابحث في الأحاديث القدسية بكلمة أو رقم..." oninput="exRenderQudsi()" style="flex:1; min-width:180px;">
+    <button type="button" class="btn btn-sm btn-outline" onclick="exLoadExtras(true)">🔄 تحديث</button>
+  </div>
+  <details class="tree-group">
+    <summary>➕ إضافة حديث قدسي موثّق إلى الشيت</summary>
+    <div style="padding:12px;">
+      <input type="text" id="hqTitle" placeholder="عنوان الحديث القدسي" style="margin-bottom:8px;">
+      <textarea id="hqText" rows="3" placeholder="نص الحديث القدسي الشريف..." style="margin-bottom:8px;"></textarea>
+      <input type="text" id="hqNarrator" placeholder="الراوي (الصحابي)" style="margin-bottom:8px;">
+      <select id="hqGrade" style="margin-bottom:8px;"><option>صحيح</option><option>متفق عليه</option><option>حسن</option><option>صحيح لغيره</option><option>حسن لغيره</option></select>
+      <input type="text" id="hqSource" placeholder="المصدر والمخرج (مثال: صحيح مسلم 2577)" style="margin-bottom:8px;">
+      <input type="text" id="hqAyah" placeholder="آية مرتبطة (اختياري، مثال: 2:152)" style="margin-bottom:8px;">
+      <button type="button" class="btn" id="btnSaveQudsi" onclick="exSaveQudsi()">حفظ الحديث القدسي</button>
+    </div>
+  </details>
+  <div id="qudsiStatus" class="muted" style="margin:6px 0;"></div>
+  <div id="qudsiList"></div>
+</div>
+
+<div id="tab-adhkar" class="tab-content">
+  <div class="card" style="background: var(--primary-light);">
+    <strong>📿 صيغ الأذكار المأثورة</strong>
+    <div class="muted">مرتّبة شجرياً حسب المناسبة مع عدّاد تفاعلي بالضغط، وإمكانية إضافة وحفظ أذكارك الموثّقة في ورقة <b>Adhkar_Master</b>.</div>
+  </div>
+  <div class="controls-row" style="align-items:center;">
+    <input type="text" id="dhikrSearch" placeholder="ابحث في الأذكار المأثورة..." oninput="exRenderAdhkar()" style="flex:1; min-width:180px;">
+    <button type="button" class="btn btn-sm btn-outline" onclick="exResetDhikrCounters()">↺ تصفير العدادات</button>
+  </div>
+  <details class="tree-group">
+    <summary>➕ إضافة صيغة ذكر مأثور إلى الشيت</summary>
+    <div style="padding:12px;">
+      <select id="dkCat" style="margin-bottom:8px;">
+        <option>أذكار الصباح والمساء</option><option>أذكار الصباح</option><option>أذكار المساء</option>
+        <option>أذكار بعد الصلاة</option><option>أذكار النوم والاستيقاظ</option><option>أذكار عامة وجوامع الدعاء</option>
+      </select>
+      <input type="text" id="dkTitle" placeholder="عنوان الذكر (مثال: سيد الاستغفار)" style="margin-bottom:8px;">
+      <textarea id="dkText" rows="3" placeholder="صيغة الذكر المأثور..." style="margin-bottom:8px;"></textarea>
+      <div class="controls-row" style="margin-bottom:8px;">
+        <label class="chk">العدد <input type="number" id="dkCount" min="1" max="1000" value="3" style="width:82px; text-align:center;"></label>
+        <input type="text" id="dkSource" placeholder="المصدر أو الفضل (مثال: صحيح البخاري)" style="flex:1;">
+      </div>
+      <button type="button" class="btn" id="btnSaveDhikr" onclick="exSaveDhikr()">حفظ الذكر</button>
+    </div>
+  </details>
+  <details class="tree-group">
+    <summary>📥 إضافة دفعة أذكار (سطر لكل ذكر)</summary>
+    <div style="padding:12px;">
+      <div class="muted" style="margin-bottom:6px;">الترتيب المفصول بـ <b>|</b> : <b>التصنيف | العنوان | صيغة الذكر | العدد | المصدر</b></div>
+      <textarea id="dkBatch" rows="5" placeholder="أذكار الصباح | التسبيح | سبحان الله وبحمده | 100 | متفق عليه" style="margin-bottom:8px;"></textarea>
+      <button type="button" class="btn" onclick="exSaveDhikrBatch()">حفظ الدفعة</button>
+    </div>
+  </details>
+  <div id="adhkarList" style="margin-top:10px;"></div>
+</div>`);
+    }
+  }
+
+  window.exLoadExtras = function (force) {
+    if (!EX.loaded || force) {
+      if (window.google && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(r => {
+            EX.sheetQudsi = (r && r.qudsi) || [];
+            EX.sheetAdhkar = (r && r.adhkar) || [];
+            EX.loaded = true;
+            exRenderQudsi(); exRenderAdhkar();
+          })
+          .withFailureHandler(() => { exRenderQudsi(); exRenderAdhkar(); })
+          .getExtrasData();
+      }
+    }
+    if (!EX.cdnQudsi.length && typeof loadHadithBook === 'function') {
+      const st = document.getElementById('qudsiStatus');
+      if (st) st.textContent = '⏳ جاري تحميل الأربعين القدسية…';
+      loadHadithBook('qudsi').then(b => {
+        EX.cdnQudsi = (b && b.list) || [];
+        if (st) st.textContent = '✅ الأربعون القدسية (' + EX.cdnQudsi.length + ') + المضافة في الشيت (' + EX.sheetQudsi.length + ')';
+        exRenderQudsi();
+      }).catch(() => {
+        if (st) st.textContent = 'الأحاديث القدسية المحفوظة في الشيت: ' + EX.sheetQudsi.length;
+        exRenderQudsi();
+      });
+    }
+  };
+
+  window.exOpenQudsi = function () { exLoadExtras(false); exRenderQudsi(); };
+  window.exOpenAdhkar = function () { exLoadExtras(false); exRenderAdhkar(); };
+
+  window.exRenderQudsi = function () {
+    const el = document.getElementById('qudsiList'); if (!el) return;
+    const q = normalizeClient((document.getElementById('qudsiSearch') || {}).value || '');
+    const merged = [];
+    EX.sheetQudsi.forEach(r => merged.push({
+      id: r[0], title: r[1] || 'حديث قدسي', text: r[2], narrator: r[3], grade: r[4], source: r[5], ayah: r[6], fromSheet: true
+    }));
+    EX.cdnQudsi.forEach(h => merged.push({
+      id: 'قدسي-' + h.n, title: 'الحديث القدسي رقم ' + h.n, text: h.text, narrator: '',
+      grade: (h.grades && h.grades[0] ? h.grades[0].g : 'حديث قدسي'), source: 'الأربعون القدسية (' + h.n + ')', ayah: '', fromSheet: false
+    }));
+    const list = merged.filter(x => !q || normalizeClient([x.title, x.text, x.narrator, x.source, x.id].join(' ')).includes(q));
+    if (!list.length) { el.innerHTML = '<div class="card">لا توجد أحاديث قدسية مطابقة.</div>'; return; }
+    el.innerHTML = list.map(x =>
+      '<div class="card">' +
+      '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:6px;">' +
+      '<strong style="color:var(--primary);">🌟 ' + esc(x.title) + '</strong>' +
+      '<span><span class="badge badge-green">' + esc(x.grade || 'قدسي') + '</span>' + (x.fromSheet ? '<span class="badge">من الشيت</span>' : '') + '</span></div>' +
+      '<div class="hadith-text">' + esc(x.text) + '</div>' +
+      '<div class="muted" style="margin-top:6px;">' + (x.narrator ? 'الراوي: ' + esc(x.narrator) + ' · ' : '') + 'المصدر: ' + esc(x.source) + (x.ayah ? ' · ' + versesLinks(x.ayah) : '') + '</div>' +
+      '<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-outline" onclick="navigator.clipboard && navigator.clipboard.writeText(this.closest(\'.card\').querySelector(\'.hadith-text\').textContent).then(()=>toast(\'📋 نُسخ الحديث القدسي\'))">📋 نسخ</button></div>' +
+      '</div>'
+    ).join('');
+  };
+
+  window.exSaveQudsi = function () {
+    const p = {
+      title: v('hqTitle'), text: v('hqText'), narrator: v('hqNarrator'),
+      grade: v('hqGrade'), source: v('hqSource'), ayahRef: v('hqAyah')
+    };
+    if (!p.text || !p.narrator || !p.source) { toast('أدخل نص الحديث القدسي والراوي والمصدر', true); return; }
+    const btn = document.getElementById('btnSaveQudsi'); btn.disabled = true;
+    server('saveQudsiHadith', [p], r => {
+      btn.disabled = false; toast('✅ تم حفظ الحديث القدسي ' + ((r && r.id) || ''));
+      ['hqTitle', 'hqText', 'hqNarrator', 'hqSource', 'hqAyah'].forEach(id => { document.getElementById(id).value = ''; });
+      exLoadExtras(true);
+    }, () => { btn.disabled = false; });
+  };
+
+  window.exRenderAdhkar = function () {
+    const el = document.getElementById('adhkarList'); if (!el) return;
+    const q = normalizeClient((document.getElementById('dhikrSearch') || {}).value || '');
+    const all = [];
+    EX.sheetAdhkar.forEach(r => all.push({ id: r[0], cat: r[1] || 'أذكار متنوعة', title: r[2], text: r[3], count: Number(r[4]) || 1, src: r[5] || '' }));
+    STARTER_ADHKAR.forEach((d, idx) => all.push({ id: 'ST-' + idx, cat: d.cat, title: d.title, text: d.text, count: d.count, src: d.src }));
+    const filtered = all.filter(d => !q || normalizeClient([d.cat, d.title, d.text, d.src].join(' ')).includes(q));
+    if (!filtered.length) { el.innerHTML = '<div class="card">لا توجد أذكار مطابقة.</div>'; return; }
+
+    const groups = new Map();
+    filtered.forEach(d => {
+      if (!groups.has(d.cat)) groups.set(d.cat, []);
+      groups.get(d.cat).push(d);
+    });
+
+    el.innerHTML = Array.from(groups.entries()).map(([cat, items], gi) => {
+      const body = items.map(d => {
+        const left = EX.dhikrCounts[d.id] !== undefined ? EX.dhikrCounts[d.id] : d.count;
+        return '<div class="dk-card' + (left === 0 ? ' done' : '') + '">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">' +
+          '<strong style="color:var(--primary);">' + esc(d.title) + '</strong>' +
+          '<span class="badge">العدد: ' + d.count + '</span></div>' +
+          '<div class="dk-text">' + esc(d.text) + '</div>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">' +
+          '<span class="muted">' + esc(d.src) + '</span>' +
+          '<div style="display:flex; gap:6px;">' +
+          '<button type="button" class="btn btn-sm btn-outline" onclick="navigator.clipboard && navigator.clipboard.writeText(this.closest(\'.dk-card\').querySelector(\'.dk-text\').textContent).then(()=>toast(\'📋 نُسخ الذكر\'))">📋</button>' +
+          '<button type="button" class="btn btn-sm dk-tap" onclick="exTapDhikr(\'' + esc(d.id) + '\',' + d.count + ')">' + (left === 0 ? '✓ اكتمل' : 'المتبقي: ' + left) + '</button>' +
+          '</div></div></div>';
+      }).join('');
+      return '<details class="tree-group"' + (gi === 0 || q ? ' open' : '') + '><summary><span>📿 ' + esc(cat) + '</span><span class="badge badge-green">' + items.length + '</span></summary><div style="padding:10px;">' + body + '</div></details>';
+    }).join('');
+  };
+
+  window.exTapDhikr = function (id, maxCount) {
+    const cur = EX.dhikrCounts[id] !== undefined ? EX.dhikrCounts[id] : maxCount;
+    EX.dhikrCounts[id] = cur > 0 ? cur - 1 : maxCount;
+    if (navigator.vibrate) navigator.vibrate(20);
+    exRenderAdhkar();
+  };
+
+  window.exResetDhikrCounters = function () { EX.dhikrCounts = {}; exRenderAdhkar(); toast('↺ تم تصفير عدادات الأذكار'); };
+
+  window.exSaveDhikr = function () {
+    const p = { category: v('dkCat'), title: v('dkTitle'), text: v('dkText'), count: Number(v('dkCount')) || 1, source: v('dkSource') };
+    if (!p.text) { toast('أدخل صيغة الذكر أولاً', true); return; }
+    const btn = document.getElementById('btnSaveDhikr'); btn.disabled = true;
+    server('saveDhikrItem', [p], r => {
+      btn.disabled = false; toast('✅ تم حفظ الذكر ' + ((r && r.id) || ''));
+      ['dkTitle', 'dkText', 'dkSource'].forEach(id => { document.getElementById(id).value = ''; });
+      exLoadExtras(true);
+    }, () => { btn.disabled = false; });
+  };
+
+  window.exSaveDhikrBatch = function () {
+    const lines = document.getElementById('dkBatch').value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (!lines.length) { toast('الصق سطراً واحداً على الأقل', true); return; }
+    const items = lines.map(l => { const p = l.split('|').map(x => x.trim()); return { category: p[0], title: p[1], text: p[2], count: Number(p[3]) || 1, source: p[4] }; });
+    server('saveDhikrBatch', [items], r => {
+      toast('✅ تمت إضافة ' + ((r && r.added) || 0) + ' ذكراً');
+      document.getElementById('dkBatch').value = '';
+      exLoadExtras(true);
+    });
+  };
+
+  exInjectUI();
+  exPopulateReciterSelects();
+  const _origInit = window.initApp;
+  window.initApp = function () {
+    _origInit.apply(this, arguments);
+    try { exLoadExtras(false); } catch (e) {}
+  };
+})();
+</script>
