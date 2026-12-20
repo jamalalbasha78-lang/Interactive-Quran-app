@@ -1,5 +1,5 @@
 // pwa-bridge.js — يربط الواجهة الثابتة على GitHub Pages بـ Google Apps Script ويدير العمل بدون إنترنت والمشاركة
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzuLZU8_D8hkU4ZUm1ZC75tBUat3sDls1_9MTpkIjIguUvS8Cyxxx07iyQZuvQgAtAe/exec';
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyYgn2EYtGtgmYO0BOh-HahMoWi25vhLgMO8MD-ETHfDWxgkG36fW4vzAOCgUYaqzrt/exec';
 
 (function () {
   const OFFLINE_CACHE_FNS = { getKnowledgeData: 1, getExtrasData: 1 };
