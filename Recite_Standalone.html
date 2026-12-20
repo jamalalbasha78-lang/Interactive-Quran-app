@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التسميع والتحقق من القراءة — تطبيق مع القرآن الكريم</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--p:#0f5132;--pl:#e8f5e9;--b:#cbd5e1}
+*{box-sizing:border-box}
+body{font-family:'Tajawal',sans-serif;background:#f8fafc;color:#1e293b;margin:0}
+header{background:var(--p);color:#fff;padding:12px 16px;font-weight:700}
+.wrap{max-width:860px;margin:auto;padding:12px}
+.card{background:#fff;border:1px solid var(--b);border-radius:10px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+select,input[type=text],input[type=number]{padding:9px;border:1px solid var(--b);border-radius:8px;font-family:inherit;font-size:.95rem}
+.btn{background:var(--p);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-family:inherit;font-weight:700;cursor:pointer}
+.btn.o{background:#fff;color:var(--p);border:1px solid var(--p)}
+.muted{color:#64748b;font-size:.85rem}
+.q{font-family:'Amiri Quran',serif;font-size:1.6rem;line-height:2.5}
+.rw{padding:0 2px;margin:0 1px;border-radius:4px}
+.rw-ok{background:#bbf7d0}.rw-miss{background:#fecaca}.rw-cur{outline:2px solid #f59e0b}
+.rw-hide:not(.rw-ok):not(.rw-miss){color:transparent;background:#e2e8f0}
+.badge{display:inline-block;padding:3px 8px;border-radius:6px;font-size:.78rem;font-weight:700;background:#fef3c7;color:#92400e}
+.badge.g{background:#dcfce7;color:#166534}.badge.r{background:#fee2e2;color:#991b1b}
+.num{display:inline-block;border:1px solid var(--p);color:var(--p);border-radius:50%;padding:0 7px;font-size:1rem}
+</style>
+</head>
+<body>
+<header>🎙 التسميع والتحقق من القراءة — نسخة مستقلة</header>
+<div class="wrap">
+<div class="card"><div class="muted">يتحقق من <b>الكلمات وترتيبها</b> فقط، وليس من التجويد ولا مخارج الحروف. يحتاج Chrome واتصالاً بالإنترنت، ويُرسَل الصوت إلى خدمة جوجل للتعرف عليه. نص المصحف يُجلب من alquran.cloud.</div></div>
+<div class="card">
+<div class="row">
+<select id="surah" style="flex:1;min-width:150px" onchange="loadSurah()"></select>
+<label>من <input type="number" id="from" min="1" value="1" style="width:70px;text-align:center" onchange="build()"></label>
+<label>إلى <input type="number" id="to" min="1" value="5" style="width:70px;text-align:center" onchange="build()"></label>
+<label><input type="checkbox" id="hide" onchange="build()"> إخفاء النص (من الحفظ)</label>
+</div>
+<div class="row" style="margin-bottom:0">
+<button class="btn" id="go" onclick="toggle()">🎙 ابدأ التسميع</button>
+<button class="btn o" onclick="build()">↺ إعادة</button>
+<span id="st" class="muted"></span>
+</div>
+<details style="margin-top:10px"><summary>⌨️ وضع الاختبار بالكتابة</summary>
+<div class="row" style="margin-top:8px"><input type="text" id="typed" style="flex:1;min-width:200px" placeholder="اكتب ما تقرؤه" onkeyup="if(event.key==='Enter')typed()"><button class="btn" onclick="typed()">حلّل</button></div></details>
+</div>
+<div id="sum"></div>
+<div id="stage"></div>
+</div>
+<script>
+const API='https://api.alquran.cloud/v1/';
+let AYAHS=[],EXP=[],SPANS=[],AYS=[],FIN=[],INT=[],REC=null,RUN=false,STOP=false,LAST=null;
+function norm(t){return String(t||'').replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u08D3-\u08FF\u0670\u0640]/g,'').replace(/[ٱأإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ؤئ]/g,'ء').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();}
+function tok(t){return norm(t).replace(/[^\u0621-\u064A\s]/g,' ').split(/\s+/).filter(Boolean);}
+function strip(t){const w=String(t||'').replace(/^[\uFEFF\u200B-\u200F\s]+/,'').split(/\s+/).filter(Boolean);return(w.length>4&&norm(w.slice(0,4).join(' '))==='بسم الله الرحمن الرحيم')?w.slice(4).join(' '):w.join(' ');}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function waqf(t){return esc(t).replace(/([ۖۗۘۙۚۛۜ])/g,'<span style="color:#b91c1c">$1</span>');}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[];for(let j=0;j<=n;j++)p[j]=j;for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
+function match(e,w){if(!e||!w)return false;if(e===w)return true;const sk=x=>x.replace(/[اوي]/g,'');const e2=sk(e),w2=sk(w);if(e2.length>=2&&e2===w2)return true;if(Math.max(e.length,w.length)<=4)return false;if(1-lev(e,w)/Math.max(e.length,w.length)>=0.75)return true;return e2.length>=3&&w2.length>=3&&1-lev(e2,w2)/Math.max(e2.length,w2.length)>=0.8;}
+function align(exp,spoken){const st=new Array(exp.length).fill(0);let p=0,extra=0;for(const w of spoken){let hit=-1,span=1;for(let d=0;d<=3&&p+d<exp.length;d++){if(match(exp[p+d],w)){hit=p+d;break;}if(p+d+1<exp.length&&match(exp[p+d]+exp[p+d+1],w)){hit=p+d;span=2;break;}}if(hit<0){extra++;continue;}for(let j=p;j<hit;j++)st[j]=2;for(let j=hit;j<hit+span;j++)st[j]=1;p=hit+span;}return{st,p,extra};}
+async function init(){
+  const sel=document.getElementById('surah');
+  try{const r=await (await fetch(API+'surah')).json();sel.innerHTML=r.data.map(s=>'<option value="'+s.number+'">'+s.number+'. '+esc(s.name)+'</option>').join('');loadSurah();}
+  catch(e){document.getElementById('st').textContent='⚠️ تعذّر جلب قائمة السور: '+e.message;}
+}
+async function loadSurah(){
+  const n=Number(document.getElementById('surah').value)||1,st=document.getElementById('st');
+  st.textContent='⏳ جاري جلب السورة…';
+  try{const r=await (await fetch(API+'surah/'+n+'/quran-uthmani')).json();
+    AYAHS=r.data.ayahs.map(a=>({s:n,a:a.numberInSurah,name:r.data.name,t:(a.numberInSurah===1&&n!==1&&n!==9)?strip(a.text):String(a.text).trim()}));
+    const max=AYAHS.length;document.getElementById('from').max=document.getElementById('to').max=max;document.getElementById('from').value=1;document.getElementById('to').value=Math.min(max,5);st.textContent='';build();}
+  catch(e){st.textContent='⚠️ تعذّر جلب السورة: '+e.message;}
+}
+function build(){
+  if(RUN)stop(true);
+  const f=Math.max(1,Number(document.getElementById('from').value)||1),t=Math.max(f,Number(document.getElementById('to').value)||f),hide=document.getElementById('hide').checked;
+  const rows=AYAHS.filter(r=>r.a>=f&&r.a<=t);EXP=[];AYS=[];FIN=[];INT=[];
+  document.getElementById('stage').innerHTML=rows.map((r,ai)=>{const start=EXP.length;let h='';
+    r.t.split(/\s+/).filter(Boolean).forEach(w=>{const nm=norm(w).replace(/[^\u0621-\u064A]/g,'');if(!nm){h+=waqf(w)+' ';return;}const i=EXP.length;EXP.push({n:nm});h+='<span class="rw'+(hide?' rw-hide':'')+'" id="rw-'+i+'">'+waqf(w)+'</span> ';});
+    AYS.push({a:r.a,start,end:EXP.length});
+    return '<div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><strong style="color:var(--p)">'+esc(r.name)+' — آية '+r.a+'</strong><span id="rv-'+ai+'"></span></div><div class="q">'+h+'<span class="num">'+r.a+'</span></div></div>';}).join('');
+  SPANS=EXP.map((e,i)=>document.getElementById('rw-'+i));document.getElementById('sum').innerHTML='';repaint();
+}
+function repaint(){
+  const res=align(EXP.map(e=>e.n),FIN.concat(INT));LAST=res;
+  SPANS.forEach((sp,i)=>{if(!sp)return;sp.classList.toggle('rw-ok',res.st[i]===1);sp.classList.toggle('rw-miss',res.st[i]===2);sp.classList.toggle('rw-cur',i===res.p&&RUN);});
+  AYS.forEach((ay,ai)=>{let ok=0,miss=0;const tot=ay.end-ay.start;for(let i=ay.start;i<ay.end;i++){if(res.st[i]===1)ok++;else if(res.st[i]===2)miss++;}
+    const el=document.getElementById('rv-'+ai);if(!el)return;
+    el.innerHTML=(tot&&ok===tot)?'<span class="badge g">✓ مطابقة تامة</span>':(miss&&res.p>=ay.end)?'<span class="badge r">⚠ فاتتك '+miss+' كلمة</span>':(ok||miss)?'<span class="badge">… جارٍ ('+ok+'/'+tot+')</span>':'';});
+  const cur=SPANS[res.p];if(cur&&RUN&&cur.scrollIntoView)cur.scrollIntoView({block:'center',behavior:'smooth'});
+}
+function typed(){const i=document.getElementById('typed');if(!i.value.trim())return;FIN=FIN.concat(tok(i.value));i.value='';repaint();finish();}
+function toggle(){RUN?stop():start();}
+function start(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,st=document.getElementById('st');
+  if(!SR){st.textContent='المتصفح لا يدعم التعرف الصوتي — استخدم Chrome.';return;}
+  build();RUN=true;STOP=false;document.getElementById('go').textContent='⏹ إيقاف وعرض النتيجة';st.textContent='🎙 جاري الاستماع… ابدأ القراءة';rec(SR);
+}
+function rec(SR){
+  const r=new SR();REC=r;r.lang='ar-SA';r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let it=[];for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i],ws=tok(x[0].transcript);if(x.isFinal)FIN=FIN.concat(ws);else it=it.concat(ws);}INT=it;repaint();};
+  r.onerror=e=>{const st=document.getElementById('st');if(e.error==='not-allowed'||e.error==='service-not-allowed'){RUN=false;st.textContent='⛔ الميكروفون غير مسموح — اسمح به من أيقونة القفل في شريط العنوان ثم أعد المحاولة.';document.getElementById('go').textContent='🎙 ابدأ التسميع';}else if(e.error==='no-speech')st.textContent='🎙 لم يُسمع صوت… تابع القراءة';else if(e.error==='network')st.textContent='⚠️ يحتاج التعرف الصوتي اتصالاً بالإنترنت';else if(e.error!=='aborted')st.textContent='⚠️ '+e.error;};
+  r.onend=()=>{INT=[];if(RUN&&!STOP)setTimeout(()=>{if(RUN&&!STOP){try{rec(SR)}catch(x){}}},250);};
+  try{r.start();}catch(e){document.getElementById('st').textContent='⚠️ '+e.message;}
+}
+function stop(silent){STOP=true;RUN=false;try{if(REC)REC.stop();}catch(e){}document.getElementById('go').textContent='🎙 ابدأ التسميع';if(!silent){document.getElementById('st').textContent='';INT=[];finish();}}
+function finish(){
+  repaint();const res=LAST,total=EXP.length;if(!total)return;let ok=0,miss=0;res.st.forEach(x=>{if(x===1)ok++;else if(x===2)miss++;});
+  const sk=[];res.st.forEach((x,i)=>{if(x===2&&sk.length<25&&SPANS[i])sk.push(SPANS[i].textContent);});
+  document.getElementById('sum').innerHTML='<div class="card" style="border-right:4px solid var(--p)"><strong>📋 نتيجة التسميع</strong><div style="margin-top:6px">وصلتَ إلى الكلمة '+res.p+' من '+total+' · مطابقة: <b>'+ok+'</b> · فاتتك: <b>'+miss+'</b> · زائدة/غير مفهومة: '+res.extra+'</div>'+(sk.length?'<div style="margin-top:6px"><span class="muted">كلمات تحتاج مراجعة:</span> '+sk.map(w=>'<span class="badge r">'+esc(w)+'</span>').join(' ')+'</div>':(res.p>=total&&!miss?'<div class="badge g" style="margin-top:6px">✓ مقطع مطابق بالكامل</div>':''))+'<div class="muted" style="margin-top:6px">التحقق للكلمات وترتيبها فقط، وقد يخطئ التعرف الصوتي فلا تعتمد عليه وحده.</div></div>';
+}
+init();
+</script>
+</body>
+</html>
